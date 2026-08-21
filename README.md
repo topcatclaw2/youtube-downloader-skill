@@ -26,7 +26,7 @@
 ## 快速開始
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
@@ -37,8 +37,8 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \\
 ### 指定畫質
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
   --quality 720p
 ```
 
@@ -54,8 +54,8 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \\
 ### 指定影片格式
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
   --format webm
 ```
 
@@ -68,17 +68,17 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \\
 ### 僅下載 MP3 音訊
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
   --audio-only
 ```
 
 ### 擷取影片片段
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
-  --start-time 00:01:30 \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --start-time 00:01:30 \
   --end-time 00:02:45
 ```
 
@@ -91,25 +91,25 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \\
 只指定開始時間：
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
   --start-time 90
 ```
 
 只指定結束時間：
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
   --end-time 180
 ```
 
 ### 自訂輸出目錄
 
 ```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \\
-  "https://www.youtube.com/watch?v=VIDEO_ID" \\
-  --output "D:\\\\Videos"
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --output "D:\\Videos"
 ```
 
 ## 參數說明
@@ -151,3 +151,4 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \\
 - 高畫質下載可能需要較長時間及較多磁碟空間。
 - 影片片段擷取與音訊轉換需要安裝並設定 `ffmpeg`。
 - 本工具目前以單支 YouTube 影片為主要使用情境，不處理播放清單批次下載。
+
