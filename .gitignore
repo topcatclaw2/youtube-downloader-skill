@@ -1,0 +1,17 @@
+# Downloaded media and generated output
+outputs/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local virtual environments
+.venv/
+venv/
+env/
+
+# Local tooling and secrets
+.env
+.env.*
+!.env.example
