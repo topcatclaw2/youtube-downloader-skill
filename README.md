@@ -1,27 +1,24 @@
 # YouTube Downloader Skill
 
-一個可供 Codex 使用的 YouTube 影片下載 Skill。
-
-透過本地 Python 腳本與 `yt-dlp`，支援下載單支 YouTube 影片、指定畫質與格式、僅下載 MP3 音訊，以及擷取影片指定時間區段。
+一個可供 Codex 使用的 YouTube 影片下載 Skill，透過本地 Python 腳本與 yt-dlp 下載單支影片或音訊。
 
 ## 功能
 
-- 下載最佳可用畫質或指定畫質
-- 支援 MP4、WebM、MKV
-- 僅下載音訊並輸出 MP3
+- 下載最佳畫質或嚴格指定解析度／FPS
+- 支援 `2160p60`、`1440p60`、`1080p60`、`720p60` 等高幀率預設
+- 支援 MP4、WebM、MKV 與最高品質 MP3
 - 擷取指定時間區段
-- 支援秒數、`MM:SS`、`HH:MM:SS` 時間格式
-- 自訂輸出目錄
-- 預設不下載播放清單，避免意外大量下載
-- 若尚未安裝 `yt-dlp`，腳本會嘗試自動安裝
+- 中斷續傳、片段並行、重試與退避等待
+- 下載前格式檢查與下載後 `ffprobe` 媒體驗證
+- 自動偵測 Deno、Node.js、QuickJS 或 Bun
+- 預設單支影片模式，不下載播放清單
 
 ## 使用需求
 
-- Python 3
-- `yt-dlp`
-- `ffmpeg`
-
-`yt-dlp` 未安裝時，腳本會嘗試透過目前的 Python 環境自動安裝。影片合併、MP3 音訊轉換與片段擷取需要可用的 `ffmpeg`。
+- Python 3.10 或更新版本
+- `yt-dlp`；若未安裝，腳本會嘗試安裝 `yt-dlp[default]`
+- `ffmpeg` 與 `ffprobe`
+- 建議使用支援的 JavaScript runtime，以取得完整 YouTube 格式
 
 ## 快速開始
 
@@ -30,107 +27,64 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-預設會下載最佳可用畫質，輸出為 MP4，檔案會儲存在目前工作目錄的 `outputs/` 資料夾。
+預設輸出最佳可用畫質 MP4 至目前工作目錄的 `outputs/`。
 
-## 使用範例
+## 嚴格高解析度下載
 
-### 指定畫質
-
-```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \
-  "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --quality 720p
-```
-
-支援的畫質：
-
-- `best`
-- `1080p`
-- `720p`
-- `480p`
-- `360p`
-- `worst`
-
-### 指定影片格式
+`p` 預設要求相同高度；`p60` 預設要求相同高度且至少 60 FPS。若來源沒有符合格式，腳本會停止，不會靜默退回較低畫質。
 
 ```bash
 python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --format webm
+  --quality 1080p60 --format mp4
 ```
 
-支援的格式：
-
-- `mp4`
-- `webm`
-- `mkv`
-
-### 僅下載 MP3 音訊
+只查詢格式、不下載：
 
 ```bash
 python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --audio-only
+  --quality 1080p60 --check-only
 ```
 
-### 擷取影片片段
+支援的畫質：`best`、`worst`、`2160p60`、`2160p`、`1440p60`、`1440p`、`1080p60`、`1080p`、`720p60`、`720p`、`480p`、`360p`。
+
+## 音訊與片段
+
+僅下載最高品質 MP3：
+
+```bash
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" --audio-only
+```
+
+下載片段：
 
 ```bash
 python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --start-time 00:01:30 \
-  --end-time 00:02:45
+  --start-time 00:01:30 --end-time 00:02:45
 ```
 
-時間參數支援：
+時間格式支援秒數、`MM:SS` 與 `HH:MM:SS`。使用 `--output` 可指定輸出目錄。
 
-- 秒數：`90`
-- 分鐘與秒數：`01:30`
-- 小時、分鐘與秒數：`00:01:30`
+## 穩定性參數
 
-只指定開始時間：
+預設使用 4 個並行片段、一般重試 10 次、片段重試 10 次、`.part` 續傳檔、暫存目錄，以及不可用片段中止。可依網路狀況調整：
 
 ```bash
 python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --start-time 90
+  --quality 2160p60 --concurrent-fragments 2 \
+  --retries 15 --fragment-retries 15
 ```
 
-只指定結束時間：
+只有在使用者明確授權且本機憑證鏈無法修復時，才使用 `--insecure` 略過 HTTPS 憑證驗證：
 
 ```bash
 python .agents/skills/youtube-downloader/scripts/download_video.py \
-  "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --end-time 180
+  "https://www.youtube.com/watch?v=VIDEO_ID" --insecure
 ```
-
-### 自訂輸出目錄
-
-```bash
-python .agents/skills/youtube-downloader/scripts/download_video.py \
-  "https://www.youtube.com/watch?v=VIDEO_ID" \
-  --output "D:\\Videos"
-```
-
-## 參數說明
-
-| 參數 | 說明 | 預設值 |
-|---|---|---|
-| `url` | YouTube 影片網址 | 必填 |
-| `-o`, `--output` | 輸出目錄 | `outputs/` |
-| `-q`, `--quality` | 影片畫質 | `best` |
-| `-f`, `--format` | 影片格式 | `mp4` |
-| `-a`, `--audio-only` | 僅下載音訊並輸出 MP3 | 關閉 |
-| `--start-time` | 片段開始時間 | 無 |
-| `--end-time` | 片段結束時間 | 無 |
-
-## 輸出規則
-
-- 輸出目錄不存在時會自動建立。
-- 輸出檔名會依 YouTube 影片標題產生。
-- 預設使用單支影片模式，不下載播放清單。
-- MP3 檔案會使用影片標題作為檔名。
-- 指定片段時，開始時間必須早於結束時間，且時間不可超過影片長度。
 
 ## 專案結構
 
@@ -145,10 +99,5 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \
                 └── download_video.py
 ```
 
-## 注意事項
-
-- 請確認下載內容符合 YouTube 服務條款、著作權規範及所在地法律。
-- 高畫質下載可能需要較長時間及較多磁碟空間。
-- 影片片段擷取與音訊轉換需要安裝並設定 `ffmpeg`。
-- 本工具目前以單支 YouTube 影片為主要使用情境，不處理播放清單批次下載。
+請確認下載內容符合 YouTube 服務條款、著作權規範及所在地法律。
 
