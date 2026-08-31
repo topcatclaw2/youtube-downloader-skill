@@ -1,90 +1,77 @@
 ---
 name: youtube-downloader
-description: 下載 YouTube 影片，支援自訂畫質、格式與片段起訖時間。當使用者要求下載、儲存、擷取片段或抓取 YouTube 影片時，請使用此技能。支援 best、1080p、720p、480p、360p 等畫質、mp4/webm/mkv 格式、MP3 音訊，以及可選的影片片段起訖時間。
+description: 下載 YouTube 影片或音訊，支援嚴格解析度／FPS、MP4/WebM/MKV、MP3、片段擷取、續傳與下載後媒體驗證。當使用者要求下載、儲存、擷取片段或抓取 YouTube 內容時使用。
 ---
 
 # YouTube 影片下載器
 
-下載 YouTube 影片，並控制畫質、格式與時間區段。
+使用此技能時，一律呼叫本地 `scripts/download_video.py`，不要使用 MCP 進行下載或片段擷取。
 
-執行此技能時，一律直接呼叫本地 Python 腳本，不要使用 MCP 進行下載或片段擷取。
-
-## 使用方式
-
-最簡單的影片下載方式：
+## 基本用法
 
 ```bash
 python scripts/download_video.py "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
-預設會以最佳可用畫質下載 MP4。輸出目錄預設為目前工作目錄下的 `outputs/`；執行前會自動建立該目錄。
+預設下載最佳可用畫質 MP4，輸出到目前工作目錄的 `outputs/`。預設為單支影片模式，不下載播放清單。
 
-### 畫質
+## 畫質與 FPS
 
-使用 `-q` 或 `--quality` 指定：
+使用 `-q` 或 `--quality`：
 
-- `best`（預設）
-- `1080p`
-- `720p`
-- `480p`
-- `360p`
-- `worst`
+- `best`、`worst`
+- `2160p60`、`2160p`
+- `1440p60`、`1440p`
+- `1080p60`、`1080p`
+- `720p60`、`720p`
+- `480p`、`360p`
 
-範例：
-
-```bash
-python scripts/download_video.py "URL" -q 720p
-```
-
-### 格式
-
-使用 `-f` 或 `--format` 指定影片容器格式：
-
-- `mp4`（預設）
-- `webm`
-- `mkv`
-
-範例：
+指定 `p60` 時，下載前會要求來源有相同高度且至少 60 FPS 的格式；若沒有符合格式會停止，不會悄悄降級。指定 `p` 時也要求相同高度。
 
 ```bash
-python scripts/download_video.py "URL" -f webm
+python scripts/download_video.py "URL" --quality 1080p60 --format mp4
 ```
 
-### 僅下載音訊
-
-使用 `-a` 或 `--audio-only` 輸出 MP3：
+先查詢格式而不下載：
 
 ```bash
-python scripts/download_video.py "URL" -a
+python scripts/download_video.py "URL" --quality 1080p60 --check-only
 ```
 
-### 擷取時間區段
+## 格式、音訊與片段
 
-使用 `--start-time` 與 `--end-time`。支援秒數、`MM:SS` 與 `HH:MM:SS`，例如：
+影片容器使用 `-f` 或 `--format` 指定 `mp4`、`webm` 或 `mkv`。僅下載音訊使用 `-a` 或 `--audio-only`，輸出最高品質 MP3：
+
+```bash
+python scripts/download_video.py "URL" --audio-only
+```
+
+片段使用 `--start-time` 與 `--end-time`，支援秒數、`MM:SS` 與 `HH:MM:SS`：
 
 ```bash
 python scripts/download_video.py "URL" --start-time 00:01:30 --end-time 00:02:45
 ```
 
-兩個參數可以單獨使用：只有開始時間會下載到結尾，只有結束時間會從開頭下載。
+使用 `-o` 或 `--output` 指定輸出目錄。
 
-### 自訂輸出目錄
+## 穩定性與環境
 
-使用 `-o` 或 `--output` 指定目錄：
+腳本會自動選擇可用的 Deno、Node.js、QuickJS 或 Bun 作為 yt-dlp JavaScript runtime；也可用 `--js-runtime` 明確指定。使用 Python 安裝 yt-dlp 時，缺少套件會嘗試安裝 `yt-dlp[default]`，以取得完整 YouTube 支援。
+
+下載使用可恢復的 `.part` 暫存檔、片段並行、HTTP／片段重試、退避等待、不可用片段中止與暫存目錄；完成後會用 `ffprobe` 驗證影像、音訊、容器與要求的解析度／FPS。
+
+預設保留 HTTPS 憑證驗證。只有使用者明確授權時，才可使用：
 
 ```bash
-python scripts/download_video.py "URL" -o "D:\Videos"
+python scripts/download_video.py "URL" --insecure
 ```
 
-## 運作方式
-
-腳本使用 `yt-dlp` 取得影片資訊並執行下載，必要時合併影音串流；時間區段擷取由本地 `yt-dlp`／`ffmpeg` 流程處理。若系統尚未安裝 `yt-dlp`，腳本會嘗試使用目前 Python 執行環境安裝。
+`--concurrent-fragments` 預設為 4，可依網路或伺服器限流情況調整；`--retries` 與 `--fragment-retries` 預設為 10。
 
 ## 注意事項
 
-- 預設只下載單支影片，不下載播放清單。
-- 輸出檔名依影片標題產生。
-- 擷取片段需要可用的 `ffmpeg`。
-- 較高畫質可能需要更久下載時間並占用更多磁碟空間。
-- 請確認下載內容符合 YouTube 服務條款、著作權與使用者所在地法律。
+- 高解析度影片可能需要大量磁碟空間；中斷後再次執行會嘗試續傳。
+- 合併、MP3 轉換、片段擷取與輸出驗證需要可用的 `ffmpeg`／`ffprobe`。
+- `--insecure` 會降低 HTTPS 連線安全性，不應作為預設設定。
+- 請確認下載內容符合 YouTube 服務條款、著作權規範及所在地法律。
 
