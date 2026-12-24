@@ -110,5 +110,5 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \
                 └── download_video.py
 ```
 
-請確認下載內容符合 YouTube 服務條款、著作權規範及所在地法律。
+
 
