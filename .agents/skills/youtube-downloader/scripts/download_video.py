@@ -30,6 +30,20 @@ QUALITY_OPTIONS = [
     "worst",
 ]
 JS_RUNTIME_OPTIONS = ["auto", "none", "deno", "node", "quickjs", "bun"]
+# mp3 stays the default for backward compatibility. "best" keeps the source
+# audio stream as-is (no lossy re-encode), which is what downstream analysis
+# such as vocal separation should use.
+AUDIO_FORMAT_OPTIONS = ["mp3", "best", "m4a", "opus", "aac", "flac", "wav", "vorbis"]
+AUDIO_FORMAT_EXTENSIONS = {
+    "mp3": "mp3",
+    "m4a": "m4a",
+    "opus": "opus",
+    "aac": "aac",
+    "flac": "flac",
+    "wav": "wav",
+    "vorbis": "ogg",
+}
+AUDIO_FILE_EXTENSIONS = {"mp3", "m4a", "opus", "aac", "flac", "wav", "ogg", "webm"}
 FPS_TOLERANCE = 0.1  # 60p 常以 60000/1001（約 59.94 FPS）封裝
 
 
@@ -280,6 +294,7 @@ def build_download_command(
     quality,
     format_type,
     audio_only,
+    audio_format,
     clip_range,
     insecure,
     js_runtime,
@@ -314,7 +329,7 @@ def build_download_command(
         cmd.extend(["--js-runtimes", js_runtime])
 
     if audio_only:
-        cmd.extend(["-x", "--audio-format", "mp3", "--audio-quality", "0"])
+        cmd.extend(["-x", "--audio-format", audio_format, "--audio-quality", "0"])
     else:
         cmd.extend([
             "-f",
@@ -344,12 +359,19 @@ def build_download_command(
 
 
 def find_output_file(output_path, video_id, extension):
+    # extension=None means "any audio file" (used for --audio-format best,
+    # where yt-dlp keeps the source container and the extension is not known
+    # in advance).
     candidates = [
         path
         for path in output_path.iterdir()
         if path.is_file()
         and f"[{video_id}]" in path.name
-        and path.suffix.lower() == f".{extension.lower()}"
+        and (
+            path.suffix.lower().lstrip(".") in AUDIO_FILE_EXTENSIONS
+            if extension is None
+            else path.suffix.lower() == f".{extension.lower()}"
+        )
     ]
     if not candidates:
         return None
@@ -422,6 +444,8 @@ def download_video(
     quality="best",
     format_type="mp4",
     audio_only=False,
+    audio_format="mp3",
+    manifest_path=None,
     start_time=None,
     end_time=None,
     insecure=False,
@@ -437,6 +461,15 @@ def download_video(
             raise ValueError("並行片段數必須至少為 1。")
         if retries < 0 or fragment_retries < 0:
             raise ValueError("重試次數不能為負數。")
+        if audio_format not in AUDIO_FORMAT_OPTIONS:
+            raise ValueError(f"不支援的音訊格式：{audio_format}")
+        if audio_format != "mp3" and not audio_only:
+            raise ValueError("--audio-format 只能與 --audio-only 一起使用。")
+        if manifest_path is not None and check_only:
+            raise ValueError("--manifest 不能與 --check-only 一起使用（未下載就沒有 manifest）。")
+        manifest_file = Path(manifest_path).resolve() if manifest_path else None
+        if manifest_file is not None and manifest_file.exists():
+            raise ValueError(f"拒絕覆寫已存在的 manifest：{manifest_file}")
 
         check_yt_dlp()
         resolved_runtime = resolve_js_runtime(js_runtime)
@@ -468,7 +501,7 @@ def download_video(
 
         print(f"下載來源：{url}")
         print(f"畫質：{'僅音訊' if audio_only else quality}")
-        print(f"格式：{'mp3（僅音訊）' if audio_only else format_type}")
+        print(f"格式：{f'{audio_format}（僅音訊）' if audio_only else format_type}")
         print(f"輸出目錄：{output_path}")
         print(f"並行片段：{concurrent_fragments}；一般重試：{retries}；片段重試：{fragment_retries}")
         if insecure:
@@ -483,6 +516,7 @@ def download_video(
             quality=quality,
             format_type=format_type,
             audio_only=audio_only,
+            audio_format=audio_format,
             clip_range=clip_range,
             insecure=insecure,
             js_runtime=resolved_runtime,
@@ -492,7 +526,10 @@ def download_video(
         )
         subprocess.run(cmd, check=True)
 
-        extension = "mp3" if audio_only else format_type
+        if audio_only:
+            extension = AUDIO_FORMAT_EXTENSIONS.get(audio_format)  # None for "best"
+        else:
+            extension = format_type
         output_file = find_output_file(output_path, info.get("id"), extension)
         if output_file is None:
             raise RuntimeError("下載完成但找不到預期的輸出檔案。")
@@ -501,7 +538,29 @@ def download_video(
         duration_text = media_info.get("format", {}).get("duration", "未知")
         print(f"\n✅ 下載完成並驗證：{output_file}")
         print(f"檔案大小：{output_file.stat().st_size} bytes；媒體長度：{duration_text} 秒")
-        return True
+        if manifest_file is not None:
+            manifest = {
+                "source_url": url,
+                "video_id": info.get("id"),
+                "title": title,
+                "uploader": info.get("uploader"),
+                "duration_seconds": info.get("duration"),
+                "clip_start": start_time,
+                "clip_end": end_time,
+                "audio_only": audio_only,
+                "audio_format": audio_format if audio_only else None,
+                "quality": None if audio_only else quality,
+                "format": None if audio_only else format_type,
+                "output_file": str(output_file),
+                "file_size_bytes": output_file.stat().st_size,
+                "media_duration_seconds": numeric(duration_text),
+            }
+            manifest_file.parent.mkdir(parents=True, exist_ok=True)
+            manifest_file.write_text(
+                json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            print(f"Manifest：{manifest_file}")
+        return output_file
     except subprocess.CalledProcessError as exc:
         print(f"\n❌ 下載影片時發生錯誤：{exc}")
         return False
@@ -536,7 +595,18 @@ def main():
         choices=["mp4", "webm", "mkv"],
         help="影片格式（預設：mp4）",
     )
-    parser.add_argument("-a", "--audio-only", action="store_true", help="只下載音訊並輸出為 MP3")
+    parser.add_argument("-a", "--audio-only", action="store_true", help="只下載音訊（預設輸出 MP3，可用 --audio-format 更改）")
+    parser.add_argument(
+        "--audio-format",
+        default="mp3",
+        choices=AUDIO_FORMAT_OPTIONS,
+        help="僅音訊輸出格式；best 保留原始音訊串流不重新編碼，適合後續分離／分析（預設：mp3）",
+    )
+    parser.add_argument(
+        "--manifest",
+        default=None,
+        help="下載完成後寫入 JSON manifest 的路徑，供後續流程讀取輸出檔案與影片資訊",
+    )
     parser.add_argument("--start-time", help="片段開始時間，可用秒數、MM:SS 或 HH:MM:SS")
     parser.add_argument("--end-time", help="片段結束時間，可用秒數、MM:SS 或 HH:MM:SS")
     parser.add_argument(
@@ -571,6 +641,8 @@ def main():
         quality=args.quality,
         format_type=args.format,
         audio_only=args.audio_only,
+        audio_format=args.audio_format,
+        manifest_path=args.manifest,
         start_time=args.start_time,
         end_time=args.end_time,
         insecure=args.insecure,

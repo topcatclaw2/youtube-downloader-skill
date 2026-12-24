@@ -6,7 +6,8 @@
 
 - 下載最佳畫質或嚴格指定解析度／FPS
 - 支援 `2160p60`、`1440p60`、`1080p60`、`720p60` 等高幀率預設
-- 支援 MP4、WebM、MKV 與最高品質 MP3
+- 支援 MP4、WebM、MKV、最高品質 MP3 與保留原始串流的音訊下載（`--audio-format best`，適合後續人聲分離／分析）
+- 可輸出 JSON manifest，記錄影片資訊與下載檔案路徑，供後續流程串接
 - 擷取指定時間區段
 - 中斷續傳、片段並行、重試與退避等待
 - 下載前格式檢查與下載後 `ffprobe` 媒體驗證
@@ -57,6 +58,16 @@ python .agents/skills/youtube-downloader/scripts/download_video.py \
 python .agents/skills/youtube-downloader/scripts/download_video.py \
   "https://www.youtube.com/watch?v=VIDEO_ID" --audio-only
 ```
+
+保留原始音訊串流（不有損轉檔，適合後續人聲分離或旋律辨識），並輸出 JSON manifest 供後續流程讀取：
+
+```bash
+python .agents/skills/youtube-downloader/scripts/download_video.py \
+  "https://www.youtube.com/watch?v=VIDEO_ID" \
+  --audio-only --audio-format best --manifest download_manifest.json
+```
+
+`--audio-format` 支援 `mp3`（預設）、`best`、`m4a`、`opus`、`aac`、`flac`、`wav`、`vorbis`。manifest 包含來源網址、影片 ID、標題、上傳者、時長、片段範圍、輸出檔案路徑與大小；manifest 已存在時會拒絕覆寫。
 
 下載片段：
 
