@@ -87,5 +87,5 @@ python scripts/download_video.py "URL" --insecure
 - 高解析度影片可能需要大量磁碟空間；中斷後再次執行會嘗試續傳。
 - 合併、MP3 轉換、片段擷取與輸出驗證需要可用的 `ffmpeg`／`ffprobe`。
 - `--insecure` 會降低 HTTPS 連線安全性，不應作為預設設定。
-- 請確認下載內容符合 YouTube 服務條款、著作權規範及所在地法律。
+
 
